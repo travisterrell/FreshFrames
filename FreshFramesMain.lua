@@ -1,5 +1,5 @@
 --[[----------------------------------------------------------------------------
-FilmPreviewMain.lua
+FreshFramesMain.lua
 Main logic for Film Preview Collection Creator
 
 This file contains the core functionality to:
@@ -55,7 +55,7 @@ local function writeRawLog(message)
     local timestamp = LrDate.timeToUserFormat(LrDate.currentTime(), '%Y-%m-%d %H:%M:%S')
     local logLine = '[' .. timestamp .. '] [STARTUP] ' .. message .. '\n'
     local docsPath = LrPathUtils.getStandardFilePath('documents')
-    local logPath = docsPath and LrPathUtils.child(docsPath, 'FilmPreview.log') or 'FilmPreview.log'
+    local logPath = docsPath and LrPathUtils.child(docsPath, 'FreshFrames.log') or 'FreshFrames.log'
     pcall(function()
         local file = io.open(logPath, 'a')
         if file then
@@ -99,18 +99,18 @@ We use plain text logging instead of LrLogger because:
 3. We have full control over the format
 
 The log file will be created at:
-- Windows: D:\Users\[username]\Documents\FilmPreview.log (or C:\Users\...)
-- macOS: ~/Documents/FilmPreview.log
+- Windows: C:\Users\[username]\Documents\FreshFrames.log (or C:\Users\...)
+- macOS: ~/Documents/FreshFrames.log
 --------------------------------------------------------------------------------]]
 
 -- Determine log file location
 local docsPath = LrPathUtils.getStandardFilePath('documents')
 local logFilePath = nil
 if docsPath then
-    logFilePath = LrPathUtils.child(docsPath, 'FilmPreview.log')
+    logFilePath = LrPathUtils.child(docsPath, 'FreshFrames.log')
 else
     -- Fallback if we can't get documents folder
-    logFilePath = 'FilmPreview.log'
+    logFilePath = 'FreshFrames.log'
 end
 
 -- Simple logging functions that write to a plain text file
@@ -147,7 +147,7 @@ local function logError(msg) writeLog('ERROR', LOG_LEVELS.error, msg) end
 
 -- Log startup
 logInfo('========================================')
-logInfo('Film Preview Plugin v1.2.0 - Starting')
+logInfo('Fresh Frames v1.3.0 - Starting')
 logInfo('Log file location: ' .. tostring(logFilePath))
 logInfo('Log level: ' .. LOG_LEVEL)
 logInfo('Settings: Set="' ..
@@ -718,7 +718,7 @@ if not success then
 
     -- Show error to user
     LrDialogs.message('Plugin Error',
-        'An error occurred in the Film Preview plugin:\n\n' ..
+        'An error occurred in the Fresh Frames plugin:\n\n' ..
         tostring(err) .. '\n\n' ..
         'Check the log file for details:\n' ..
         logFilePath,

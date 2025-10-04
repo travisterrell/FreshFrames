@@ -1,5 +1,5 @@
 --[[----------------------------------------------------------------------------
-FilmPreviewMain.lua
+FreshFramesMain.lua
 Main logic for Film Preview Collection Creator
 
 This file contains the core functionality to:
@@ -42,18 +42,18 @@ We use plain text logging instead of LrLogger because:
 3. We have full control over the format
 
 The log file will be created at:
-- Windows: D:\Users\[username]\Documents\FilmPreview.log (or C:\Users\...)
-- macOS: ~/Documents/FilmPreview.log
+- Windows: D:\Users\[username]\Documents\FreshFrames.log (or C:\Users\...)
+- macOS: ~/Documents/FreshFrames.log
 --------------------------------------------------------------------------------]]
 
 -- Determine log file location
 local docsPath = LrPathUtils.getStandardFilePath('documents')
 local logFilePath = nil
 if docsPath then
-    logFilePath = LrPathUtils.child(docsPath, 'FilmPreview.log')
+    logFilePath = LrPathUtils.child(docsPath, 'FreshFrames.log')
 else
     -- Fallback if we can't get documents folder
-    logFilePath = 'FilmPreview.log'
+    logFilePath = 'FreshFrames.log'
 end
 
 -- Simple logging functions that write to a plain text file

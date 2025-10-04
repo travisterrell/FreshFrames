@@ -194,7 +194,7 @@ return {
                             },
 
                             viewFactory:static_text {
-                                title = 'Log file: Documents\\FilmPreview.log',
+                                title = 'Log file: Documents\\FreshFrames.log',
                                 font = '<system/small>',
                             },
                         },
@@ -224,7 +224,7 @@ return {
                         spacing = viewFactory:label_spacing(),
 
                         viewFactory:static_text {
-                            title = 'Film Preview Collection Creator',
+                            title = 'Fresh Frames',
                             font = '<system/bold>',
                         },
 

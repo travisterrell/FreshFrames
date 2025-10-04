@@ -1,4 +1,4 @@
-Plug-in error log for plug-in at: C:\Source\Scripts\Lightroom\FilmPreview.lrplugin
+Plug-in error log for plug-in at: C:\Source\Scripts\Lightroom\FreshFrames.lrplugin
 
 **** Error 1
 

@@ -13,13 +13,13 @@ local LrFileUtils = import 'LrFileUtils'
 local LrDate = import 'LrDate'
 
 -- Get the standard documents folder path
--- This should match the location used in FilmPreviewMain.lua
+-- This should match the location used in FreshFramesMain.lua
 local docsPath = LrPathUtils.getStandardFilePath('documents')
 
 -- Build the expected log file path
 local logFilePath = nil
 if docsPath then
-    logFilePath = LrPathUtils.child(docsPath, 'FilmPreview.log')
+    logFilePath = LrPathUtils.child(docsPath, 'FreshFrames.log')
 else
     logFilePath = 'Unknown (Documents folder not found)'
 end
@@ -52,7 +52,7 @@ if fileExists then
     message = message .. '\nFile Size: ' .. tostring(fileSize) .. ' bytes\n\n' ..
         'TO VIEW THE LOG:\n' ..
         '1. Navigate to the path shown above\n' ..
-        '2. Open FilmPreview.log in Notepad, VS Code, or any text editor\n' ..
+        '2. Open FreshFrames.log in Notepad, VS Code, or any text editor\n' ..
         '3. Look for ERROR or WARN messages\n\n' ..
         'The log contains timestamps and detailed information about\n' ..
         'what the plugin is doing at each step.'

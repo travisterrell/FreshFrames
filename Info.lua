@@ -6,22 +6,14 @@ Plugin manifest file that defines:
 - SDK version compatibility
 - Plugin metadata (name, version, identifier)
 - Menu items and their locations
-
-TROUBLESHOOTING NOTE:
-This version adds menu items in MULTIPLE locations to help diagnose
-where they appear in your version of Lightroom:
-1. Library > Plug-in Extras
-2. File > Plug-in Extras
-
-Look for "Create Preview Collection from Folder" in both places!
 --------------------------------------------------------------------------------]]
 
 return {
     -- Plugin version
     VERSION = {
         major = 1,
-        minor = 2,
-        revision = 2,
+        minor = 3,
+        revision = 0,
     },
 
     -- SDK version - using 10.0 for maximum compatibility
@@ -30,10 +22,10 @@ return {
     LrSdkMinimumVersion = 6.0,
 
     -- Unique identifier (must be globally unique)
-    LrToolkitIdentifier = 'com.filmpreview.lrplugin',
+    LrToolkitIdentifier = 'com.freshframes.lrplugin',
 
     -- Plugin name (appears in Plugin Manager)
-    LrPluginName = 'Film Preview Collection Creator',
+    LrPluginName = 'Fresh Frames',
 
     -- Optional info URL
     LrPluginInfoUrl = '',
@@ -46,7 +38,7 @@ return {
     LrLibraryMenuItems = {
         {
             title = 'Create Preview Collection from Folder',
-            file = 'FilmPreviewMain.lua',
+            file = 'FreshFramesMain.lua',
             -- Removed enabledWhen to always show the menu item
             -- The plugin itself will check if conditions are right
         },
@@ -62,7 +54,7 @@ return {
     LrExportMenuItems = {
         {
             title = 'Create Preview Collection from Folder (File Menu)',
-            file = 'FilmPreviewMain.lua',
+            file = 'FreshFramesMain.lua',
         },
         {
             title = 'Show Log File Location...',
