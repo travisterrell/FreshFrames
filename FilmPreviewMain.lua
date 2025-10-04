@@ -32,6 +32,63 @@ local LrProgressScope = import 'LrProgressScope'
 local LrPathUtils = import 'LrPathUtils'
 local LrFileUtils = import 'LrFileUtils'
 local LrDate = import 'LrDate'
+local LrPrefs = import 'LrPrefs'
+
+--[[----------------------------------------------------------------------------
+PLUGIN SETTINGS
+
+Load user-configurable settings from preferences.
+These are set in the Plugin Manager (File > Plug-in Manager > Film Preview)
+--------------------------------------------------------------------------------]]
+
+local prefs = LrPrefs.prefsForPlugin()
+
+-- Get settings with defaults if not set
+local COLLECTION_SET_NAME = prefs.collectionSetName or '35mm'
+local COLLECTION_SUFFIX = prefs.collectionSuffix or ' Previews'
+local FILENAME_SUFFIX = prefs.filenameSuffix or '-Edit'
+local LOG_LEVEL = prefs.logLevel or 'info'
+
+-- Diagnostic: Log raw preference values
+-- This runs before log level filtering, so it always writes
+local function writeRawLog(message)
+    local timestamp = LrDate.timeToUserFormat(LrDate.currentTime(), '%Y-%m-%d %H:%M:%S')
+    local logLine = '[' .. timestamp .. '] [STARTUP] ' .. message .. '\n'
+    local docsPath = LrPathUtils.getStandardFilePath('documents')
+    local logPath = docsPath and LrPathUtils.child(docsPath, 'FilmPreview.log') or 'FilmPreview.log'
+    pcall(function()
+        local file = io.open(logPath, 'a')
+        if file then
+            file:write(logLine)
+            file:close()
+        end
+    end)
+end
+
+writeRawLog('========================================')
+writeRawLog('PREFERENCE LOADING DIAGNOSTICS')
+writeRawLog('Raw pref values from Lightroom:')
+writeRawLog('  collectionSetName = ' .. tostring(prefs.collectionSetName))
+writeRawLog('  collectionSuffix = ' .. tostring(prefs.collectionSuffix))
+writeRawLog('  filenameSuffix = ' .. tostring(prefs.filenameSuffix))
+writeRawLog('  logLevel = ' .. tostring(prefs.logLevel))
+writeRawLog('Final values being used:')
+writeRawLog('  COLLECTION_SET_NAME = ' .. tostring(COLLECTION_SET_NAME))
+writeRawLog('  COLLECTION_SUFFIX = ' .. tostring(COLLECTION_SUFFIX))
+writeRawLog('  FILENAME_SUFFIX = ' .. tostring(FILENAME_SUFFIX))
+writeRawLog('  LOG_LEVEL = ' .. tostring(LOG_LEVEL))
+writeRawLog('========================================')
+
+-- Log level hierarchy: off < error < warn < info < trace
+local LOG_LEVELS = {
+    off = 0,
+    error = 1,
+    warn = 2,
+    info = 3,
+    trace = 4,
+}
+
+local currentLogLevel = LOG_LEVELS[LOG_LEVEL] or LOG_LEVELS.info
 
 --[[----------------------------------------------------------------------------
 PLAIN TEXT LOGGING SETUP
@@ -57,7 +114,12 @@ else
 end
 
 -- Simple logging functions that write to a plain text file
-local function writeLog(level, message)
+local function writeLog(level, levelNum, message)
+    -- Only log if the message level is at or above the configured log level
+    if currentLogLevel < levelNum then
+        return
+    end
+
     -- Format: [TIMESTAMP] [LEVEL] Message
     local timestamp = LrDate.timeToUserFormat(LrDate.currentTime(), '%Y-%m-%d %H:%M:%S')
     local logLine = '[' .. timestamp .. '] [' .. level .. '] ' .. message .. '\n'
@@ -77,15 +139,19 @@ local function writeLog(level, message)
 end
 
 -- Convenience functions for different log levels
-local function logTrace(msg) writeLog('TRACE', msg) end
-local function logInfo(msg) writeLog('INFO', msg) end
-local function logWarn(msg) writeLog('WARN', msg) end
-local function logError(msg) writeLog('ERROR', msg) end
+-- Each checks if that level should be logged based on current settings
+local function logTrace(msg) writeLog('TRACE', LOG_LEVELS.trace, msg) end
+local function logInfo(msg) writeLog('INFO', LOG_LEVELS.info, msg) end
+local function logWarn(msg) writeLog('WARN', LOG_LEVELS.warn, msg) end
+local function logError(msg) writeLog('ERROR', LOG_LEVELS.error, msg) end
 
 -- Log startup
 logInfo('========================================')
-logInfo('Film Preview Plugin - Starting')
+logInfo('Film Preview Plugin v1.2.0 - Starting')
 logInfo('Log file location: ' .. tostring(logFilePath))
+logInfo('Log level: ' .. LOG_LEVEL)
+logInfo('Settings: Set="' ..
+    COLLECTION_SET_NAME .. '", Suffix="' .. COLLECTION_SUFFIX .. '", Edit suffix="' .. FILENAME_SUFFIX .. '"')
 logInfo('========================================')
 
 --[[----------------------------------------------------------------------------
@@ -112,12 +178,23 @@ local function getBaseName(filename)
     local nameWithoutExt = LrPathUtils.removeExtension(filename)
     logTrace('  After removing extension: ' .. tostring(nameWithoutExt))
 
-    -- Check if it ends with "-Edit" (case-insensitive)
-    -- The pattern "-[Ee][Dd][Ii][Tt]$" means:
-    --   - : literal dash
-    --   [Ee][Dd][Ii][Tt] : any case combination of "Edit"
-    --   $ : end of string
-    local baseName = string.gsub(nameWithoutExt, '-[Ee][Dd][Ii][Tt]$', '')
+    -- Remove the edit suffix (case-insensitive)
+    -- Escape special pattern characters in the suffix
+    local escapedSuffix = string.gsub(FILENAME_SUFFIX, '([%^%$%(%)%%%.%[%]%*%+%-%?])', '%%%1')
+
+    -- Build case-insensitive pattern
+    local pattern = ''
+    for i = 1, #escapedSuffix do
+        local char = string.sub(escapedSuffix, i, i)
+        if string.match(char, '%a') then
+            pattern = pattern .. '[' .. string.upper(char) .. string.lower(char) .. ']'
+        else
+            pattern = pattern .. char
+        end
+    end
+    pattern = pattern .. '$'
+
+    local baseName = string.gsub(nameWithoutExt, pattern, '')
     logTrace('  Base name result: ' .. tostring(baseName))
 
     return baseName
@@ -135,7 +212,24 @@ Returns:
 --------------------------------------------------------------------------------]]
 local function isEditVersion(filename)
     local nameWithoutExt = LrPathUtils.removeExtension(filename)
-    local isEdit = string.match(nameWithoutExt, '-[Ee][Dd][Ii][Tt]$') ~= nil
+
+    -- Escape special pattern characters in the suffix
+    local escapedSuffix = string.gsub(FILENAME_SUFFIX, '([%^%$%(%)%%%.%[%]%*%+%-%?])', '%%%1')
+
+    -- Build case-insensitive pattern
+    -- Convert each letter to [Aa] pattern for case insensitivity
+    local pattern = ''
+    for i = 1, #escapedSuffix do
+        local char = string.sub(escapedSuffix, i, i)
+        if string.match(char, '%a') then
+            pattern = pattern .. '[' .. string.upper(char) .. string.lower(char) .. ']'
+        else
+            pattern = pattern .. char
+        end
+    end
+    pattern = pattern .. '$'
+
+    local isEdit = string.match(nameWithoutExt, pattern) ~= nil
     logTrace('  isEditVersion(' .. tostring(filename) .. ') = ' .. tostring(isEdit))
     return isEdit
 end
@@ -411,8 +505,8 @@ local function createPreviewCollection()
                 'Folder: ' .. folderName .. '\n' ..
                 'Total photos in folder: ' .. #photos .. '\n' ..
                 'Unique base names: ' .. uniqueCount .. '\n\n' ..
-                'Would create collection: "' .. folderName .. ' Previews"\n' ..
-                'Inside collection set: "35mm"\n' ..
+                'Would create collection: "' .. folderName .. COLLECTION_SUFFIX .. '"\n' ..
+                'Inside collection set: "' .. COLLECTION_SET_NAME .. '"\n' ..
                 'Would include ' .. #freshestPhotos .. ' photos:\n' ..
                 '  - ' .. editCount .. ' Edit versions\n' ..
                 '  - ' .. rawCount .. ' original versions\n\n'
@@ -431,7 +525,7 @@ local function createPreviewCollection()
             end
 
             report = report .. '\n' ..
-                'Would create collection inside "35mm" collection set\n' ..
+                'Would create collection inside "' .. COLLECTION_SET_NAME .. '" collection set\n' ..
                 '(creating the set if it doesn\'t exist)\n\n' ..
                 'No collection was created (dry run mode).\n' ..
                 'Run again and choose "Create Collection" to proceed.\n\n' ..
@@ -446,12 +540,12 @@ local function createPreviewCollection()
             -- This is now OUTSIDE the function context but still INSIDE the async task
             logInfo('STEP 3: Creating collection')
 
-            -- Build the collection name
-            local collectionName = folderName .. ' Previews'
+            -- Build the collection name using configured suffix
+            local collectionName = folderName .. COLLECTION_SUFFIX
             logInfo('Collection name will be: ' .. tostring(collectionName))
 
-            -- Name of the parent collection set
-            local parentSetName = '35mm'
+            -- Use configured collection set name
+            local parentSetName = COLLECTION_SET_NAME
             logInfo('Will create collection in set: ' .. parentSetName)
 
             --[[----------------------------------------------------------------

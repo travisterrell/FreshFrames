@@ -2,21 +2,16 @@ Plug-in error log for plug-in at: C:\Source\Scripts\Lightroom\FilmPreview.lrplug
 
 **** Error 1
 
-An error occurred while attempting to run one of the plug-in’s scripts.
-FilmPreviewMain.lua:496: ')' expected (to close '(' at line 446) near 'local'
+Could not create info sections for plug-in.
+PluginInfoProvider.lua:81: attempt to call field 'keyToPref' (a nil value)
 
 **** Error 2
 
-The plug-in encountered an error when performing the menu item “Create Preview Collection from Folder (File Menu)”.
-FilmPreviewMain.lua:496: ')' expected (to close '(' at line 446) near 'local'
+Could not create info sections for plug-in.
+PluginInfoProvider.lua:81: attempt to call field 'keyToPref' (a nil value)
 
 **** Error 3
 
-An error occurred while attempting to run one of the plug-in’s scripts.
-FilmPreviewMain.lua:496: ')' expected (to close '(' at line 446) near 'local'
-
-**** Error 4
-
-The plug-in encountered an error when performing the menu item “Create Preview Collection from Folder (File Menu)”.
-FilmPreviewMain.lua:496: ')' expected (to close '(' at line 446) near 'local'
+Could not create info sections for plug-in.
+PluginInfoProvider.lua:81: attempt to call field 'keyToPref' (a nil value)
 

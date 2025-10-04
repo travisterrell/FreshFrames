@@ -20,8 +20,8 @@ return {
     -- Plugin version
     VERSION = {
         major = 1,
-        minor = 1,
-        revision = 0,
+        minor = 2,
+        revision = 2,
     },
 
     -- SDK version - using 10.0 for maximum compatibility
@@ -37,6 +37,9 @@ return {
 
     -- Optional info URL
     LrPluginInfoUrl = '',
+
+    -- Plugin info provider for settings UI in Plugin Manager
+    LrPluginInfoProvider = 'PluginInfoProvider.lua',
 
     -- Menu item in Library module (Library > Plug-in Extras)
     -- This is where it SHOULD appear based on our use case
