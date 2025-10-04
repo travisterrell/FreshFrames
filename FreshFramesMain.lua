@@ -147,7 +147,7 @@ local function logError(msg) writeLog('ERROR', LOG_LEVELS.error, msg) end
 
 -- Log startup
 logInfo('========================================')
-logInfo('Fresh Frames v1.3.0 - Starting')
+logInfo('Fresh Frames v1.4.0 - Starting')
 logInfo('Log file location: ' .. tostring(logFilePath))
 logInfo('Log level: ' .. LOG_LEVEL)
 logInfo('Settings: Set="' ..
@@ -525,8 +525,9 @@ local function createPreviewCollection()
             end
 
             report = report .. '\n' ..
-                'Would create collection inside "' .. COLLECTION_SET_NAME .. '" collection set\n' ..
-                '(creating the set if it doesn\'t exist)\n\n' ..
+                'Would create/update collection inside "' .. COLLECTION_SET_NAME .. '" collection set\n' ..
+                '(creating the set if it doesn\'t exist)\n' ..
+                '(updating collection if it already exists)\n\n' ..
                 'No collection was created (dry run mode).\n' ..
                 'Run again and choose "Create Collection" to proceed.\n\n' ..
                 'Log file: ' .. logFilePath
@@ -575,23 +576,21 @@ local function createPreviewCollection()
                 logInfo('Collection set "' .. parentSetName .. '" does not exist, will create it')
             end
 
-            -- If the parent set exists, check if our collection already exists in it
-            -- We can ONLY query getChildCollections on sets that existed BEFORE withWriteAccessDo
+            -- Check if collection already exists - if so, we'll update it
+            local existingCollection = nil
             if parentSetExists then
                 local existingCollections = parentSet:getChildCollections()
                 logInfo('Checking ' .. #existingCollections .. ' existing collections in parent set')
                 for _, coll in ipairs(existingCollections) do
                     if coll:getName() == collectionName then
-                        logWarn('Collection already exists: ' .. collectionName)
-                        LrDialogs.message('Collection Already Exists',
-                            'A collection named "' .. collectionName .. '" already exists in "' ..
-                            parentSetName .. '" collection set.\n\n' ..
-                            'Please rename or delete it first, then try again.',
-                            'warning')
-                        return
+                        existingCollection = coll
+                        logInfo('Found existing collection: ' .. collectionName .. ' - will update it')
+                        break
                     end
                 end
-                logInfo('No duplicate found in existing set')
+                if not existingCollection then
+                    logInfo('No existing collection found in set')
+                end
             else
                 -- Set doesn't exist, so our collection definitely doesn't exist
                 logInfo('Set doesn\'t exist, so no duplicate possible')
@@ -627,21 +626,36 @@ local function createPreviewCollection()
                         logInfo('Created collection set: ' .. parentSetName)
                     end
 
-                    -- Create the new collection inside the parent set
-                    -- createCollection() creates a regular (not smart) collection
-                    -- Parameters:
-                    --   1. Collection name
-                    --   2. Parent (the collection set)
-                    --   3. Whether to add to top level (false, we have a parent)
-                    logInfo('Creating collection: ' .. collectionName .. ' in set: ' .. parentSetName)
-                    newCollection = catalog:createCollection(collectionName, parentSet, false)
-                    logInfo('Collection created successfully')
+                    if existingCollection then
+                        -- Update existing collection
+                        logInfo('Updating existing collection: ' .. collectionName)
+                        newCollection = existingCollection
 
-                    -- Add the freshest photos to the collection
-                    -- addPhotos() accepts an array of photo objects
-                    logInfo('Adding ' .. #freshestPhotos .. ' photos to collection')
-                    newCollection:addPhotos(freshestPhotos)
-                    logInfo('Photos added successfully')
+                        -- Remove all photos from existing collection, then add fresh ones
+                        -- This handles cases where Edit files were deleted or new ones added
+                        logInfo('Clearing existing collection contents')
+                        newCollection:removeAllPhotos()
+
+                        logInfo('Adding ' .. #freshestPhotos .. ' fresh photos to existing collection')
+                        newCollection:addPhotos(freshestPhotos)
+                        logInfo('Collection updated successfully')
+                    else
+                        -- Create the new collection inside the parent set
+                        -- createCollection() creates a regular (not smart) collection
+                        -- Parameters:
+                        --   1. Collection name
+                        --   2. Parent (the collection set)
+                        --   3. Whether to add to top level (false, we have a parent)
+                        logInfo('Creating new collection: ' .. collectionName .. ' in set: ' .. parentSetName)
+                        newCollection = catalog:createCollection(collectionName, parentSet, false)
+                        logInfo('Collection created successfully')
+
+                        -- Add the freshest photos to the collection
+                        -- addPhotos() accepts an array of photo objects
+                        logInfo('Adding ' .. #freshestPhotos .. ' photos to new collection')
+                        newCollection:addPhotos(freshestPhotos)
+                        logInfo('Photos added successfully')
+                    end
                 end,
                 {
                     timeout = 30, -- Wait up to 30 seconds for write access
@@ -676,14 +690,16 @@ local function createPreviewCollection()
             logInfo('withWriteAccessDo completed successfully')
 
             -- Show success message
+            local actionWord = existingCollection and 'updated' or 'created'
             local message = string.format(
-                'Successfully created collection "%s"\n' ..
+                'Successfully %s collection "%s"\n' ..
                 'in collection set "%s"\n' ..
                 'with %d photos:\n\n' ..
                 '- %d Edit versions\n' ..
                 '- %d Original versions\n\n' ..
                 'The collection is now active in the Collections panel.\n\n' ..
                 'Log file: %s',
+                actionWord,
                 collectionName,
                 parentSetName,
                 #freshestPhotos,
@@ -693,8 +709,10 @@ local function createPreviewCollection()
             )
 
             logInfo('SUCCESS: ' .. message)
-            logInfo('Collection creation completed successfully')
-            LrDialogs.message('Collection Created', message, 'info')
+            local operationWord = existingCollection and 'update' or 'creation'
+            logInfo('Collection ' .. operationWord .. ' completed successfully')
+            local dialogTitle = existingCollection and 'Collection Updated' or 'Collection Created'
+            LrDialogs.message(dialogTitle, message, 'info')
         end
     end) -- End of async task
 
