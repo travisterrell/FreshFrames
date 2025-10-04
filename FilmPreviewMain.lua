@@ -412,7 +412,7 @@ local function createPreviewCollection()
                 'Total photos in folder: ' .. #photos .. '\n' ..
                 'Unique base names: ' .. uniqueCount .. '\n\n' ..
                 'Would create collection: "' .. folderName .. ' Previews"\n' ..
-                'at top level (you can move it later)\n' ..
+                'Inside collection set: "35mm"\n' ..
                 'Would include ' .. #freshestPhotos .. ' photos:\n' ..
                 '  - ' .. editCount .. ' Edit versions\n' ..
                 '  - ' .. rawCount .. ' original versions\n\n'
@@ -430,7 +430,10 @@ local function createPreviewCollection()
                 end
             end
 
-            report = report .. '\nNo collection was created (dry run mode).\n' ..
+            report = report .. '\n' ..
+                'Would create collection inside "35mm" collection set\n' ..
+                '(creating the set if it doesn\'t exist)\n\n' ..
+                'No collection was created (dry run mode).\n' ..
                 'Run again and choose "Create Collection" to proceed.\n\n' ..
                 'Log file: ' .. logFilePath
 
@@ -446,31 +449,67 @@ local function createPreviewCollection()
             -- Build the collection name
             local collectionName = folderName .. ' Previews'
             logInfo('Collection name will be: ' .. tostring(collectionName))
-            logInfo('Will create collection at top level')
+
+            -- Name of the parent collection set
+            local parentSetName = '35mm'
+            logInfo('Will create collection in set: ' .. parentSetName)
+
+            --[[----------------------------------------------------------------
+            CRITICAL: Query catalog BEFORE entering withWriteAccessDo
+            We CANNOT query collections inside withWriteAccessDo - it causes errors
+            So we do ALL queries here first
+            ------------------------------------------------------------------]]
+
+            -- Find the parent collection set "35mm" if it exists
+            local parentSet = nil
+            local parentSetExists = false
+            local allCollectionSets = catalog:getChildCollectionSets()
+            logInfo('Searching through ' .. #allCollectionSets .. ' existing collection sets')
+
+            for _, collSet in ipairs(allCollectionSets) do
+                local setName = collSet:getName()
+                logInfo('  Checking collection set: ' .. tostring(setName))
+                if setName == parentSetName then
+                    parentSet = collSet
+                    parentSetExists = true
+                    logInfo('  Found existing collection set: ' .. parentSetName)
+                    break
+                end
+            end
+
+            if not parentSetExists then
+                logInfo('Collection set "' .. parentSetName .. '" does not exist, will create it')
+            end
+
+            -- If the parent set exists, check if our collection already exists in it
+            -- We can ONLY query getChildCollections on sets that existed BEFORE withWriteAccessDo
+            if parentSetExists then
+                local existingCollections = parentSet:getChildCollections()
+                logInfo('Checking ' .. #existingCollections .. ' existing collections in parent set')
+                for _, coll in ipairs(existingCollections) do
+                    if coll:getName() == collectionName then
+                        logWarn('Collection already exists: ' .. collectionName)
+                        LrDialogs.message('Collection Already Exists',
+                            'A collection named "' .. collectionName .. '" already exists in "' ..
+                            parentSetName .. '" collection set.\n\n' ..
+                            'Please rename or delete it first, then try again.',
+                            'warning')
+                        return
+                    end
+                end
+                logInfo('No duplicate found in existing set')
+            else
+                -- Set doesn't exist, so our collection definitely doesn't exist
+                logInfo('Set doesn\'t exist, so no duplicate possible')
+            end
 
             -- Modify the catalog to create the collection
-            -- withWriteAccessDo() is now called directly from the async task (not nested in function context)
+            -- withWriteAccessDo() MUST be called directly from the async task
+            -- NOT from within a nested function context
             -- withWriteAccessDo() parameters:
             --   1. Operation name (for undo history)
             --   2. Function that performs the modifications
             --   3. Optional parameters table
-
-            -- Check if a collection with this name already exists BEFORE entering withWriteAccessDo
-            -- We CANNOT call getChildCollections() inside withWriteAccessDo
-            logInfo('Checking for existing collection before write operation')
-            local existingCollections = catalog:getChildCollections()
-            logInfo('Checking ' .. #existingCollections .. ' existing top-level collections')
-            for _, coll in ipairs(existingCollections) do
-                if coll:getName() == collectionName then
-                    logWarn('Collection already exists: ' .. collectionName)
-                    LrDialogs.message('Collection Already Exists',
-                        'A collection named "' .. collectionName .. '" already exists.\n\n' ..
-                        'Please rename or delete it first, then try again.',
-                        'warning')
-                    return
-                end
-            end
-            logInfo('No duplicate found, proceeding with collection creation')
 
             -- Flag to detect if withWriteAccessDo actually executes
             local didExecute = false
@@ -486,14 +525,22 @@ local function createPreviewCollection()
                     didExecute = true
                     logInfo('Inside withWriteAccessDo block')
 
-                    -- Create the new collection at top level
+                    -- Create the parent collection set if it doesn't exist
+                    -- We determined this BEFORE entering withWriteAccessDo
+                    if not parentSetExists then
+                        logInfo('Creating collection set: ' .. parentSetName)
+                        parentSet = catalog:createCollectionSet(parentSetName, nil, true)
+                        logInfo('Created collection set: ' .. parentSetName)
+                    end
+
+                    -- Create the new collection inside the parent set
                     -- createCollection() creates a regular (not smart) collection
                     -- Parameters:
                     --   1. Collection name
-                    --   2. Parent (nil = top level)
-                    --   3. Whether to add to top level (true)
-                    logInfo('Creating collection: ' .. collectionName .. ' at top level')
-                    newCollection = catalog:createCollection(collectionName, nil, true)
+                    --   2. Parent (the collection set)
+                    --   3. Whether to add to top level (false, we have a parent)
+                    logInfo('Creating collection: ' .. collectionName .. ' in set: ' .. parentSetName)
+                    newCollection = catalog:createCollection(collectionName, parentSet, false)
                     logInfo('Collection created successfully')
 
                     -- Add the freshest photos to the collection
@@ -537,14 +584,14 @@ local function createPreviewCollection()
             -- Show success message
             local message = string.format(
                 'Successfully created collection "%s"\n' ..
+                'in collection set "%s"\n' ..
                 'with %d photos:\n\n' ..
                 '- %d Edit versions\n' ..
                 '- %d Original versions\n\n' ..
                 'The collection is now active in the Collections panel.\n\n' ..
-                'TIP: You can drag this collection into a collection set\n' ..
-                '(like "35mm") to organize it.\n\n' ..
                 'Log file: %s',
                 collectionName,
+                parentSetName,
                 #freshestPhotos,
                 editCount,
                 rawCount,

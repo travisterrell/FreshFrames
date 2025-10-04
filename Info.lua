@@ -20,8 +20,8 @@ return {
     -- Plugin version
     VERSION = {
         major = 1,
-        minor = 0,
-        revision = 4,
+        minor = 1,
+        revision = 0,
     },
 
     -- SDK version - using 10.0 for maximum compatibility
